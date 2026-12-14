@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="auth-layout">
+    <section class="auth-intro">
+        <p class="section-label">Личное пространство</p>
+        <h1>Ваши мысли,<br>в одном месте.</h1>
+        <p>Войдите, чтобы продолжить работать со своими заметками.</p>
+    </section>
+    <section class="auth-panel" aria-labelledby="login-title">
+        <h2 id="login-title">Вход в аккаунт</h2>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include 'partials/form_fields.html' %}
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="btn btn-primary w-100">Войти</button>
+        </form>
+        <div class="auth-links">
+            <a href="{% url 'password_reset' %}">Забыли пароль?</a>
+            <span>Нет аккаунта? <a href="{% url 'register' %}">Зарегистрируйтесь</a></span>
+        </div>
+    </section>
+</div>
+{% endblock %}

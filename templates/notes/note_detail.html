@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{ note.title }}{% endblock %}
+{% block content %}
+<article class="note-detail">
+    <div class="note-detail-top">
+        <a class="back-link" href="{% url 'note_list' %}">← Все заметки</a>
+        <div class="note-actions">
+            <a class="btn btn-outline-primary" href="{% url 'note_update' note.pk %}">Редактировать</a>
+            <a class="btn btn-outline-danger" href="{% url 'note_delete' note.pk %}">Удалить</a>
+        </div>
+    </div>
+    <p class="section-label">Заметка от {{ note.created_at|date:'d E Y' }}</p>
+    <h1>{{ note.title }}</h1>
+    <div class="note-body">{{ note.body|linebreaks }}</div>
+    <footer class="note-detail-footer">Последнее изменение: {{ note.updated_at|date:'d E Y, H:i' }}</footer>
+</article>
+{% endblock %}

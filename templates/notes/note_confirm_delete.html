@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Удаление заметки{% endblock %}
+{% block content %}
+<div class="status-page">
+    <p class="section-label danger-label">Подтверждение удаления</p>
+    <h1>Удалить заметку?</h1>
+    <p class="delete-title">«{{ note.title }}»</p>
+    <p>Действие нельзя отменить. Текст заметки будет удалён безвозвратно.</p>
+    <form method="post" class="delete-actions">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Да, удалить</button>
+        <a class="btn btn-outline-secondary" href="{% url 'note_detail' note.pk %}">Отмена</a>
+    </form>
+</div>
+{% endblock %}
