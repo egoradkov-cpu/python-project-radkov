@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<div class="auth-layout">
+    <section class="auth-intro">
+        <p class="section-label">Первый шаг</p>
+        <h1>Начните с чистого листа.</h1>
+        <p>Один аккаунт — только ваши заметки. Без лишних функций и настроек.</p>
+    </section>
+    <section class="auth-panel" aria-labelledby="register-title">
+        <h2 id="register-title">Создать аккаунт</h2>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include 'partials/form_fields.html' %}
+            <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
+        </form>
+        <div class="auth-links">
+            <span>Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></span>
+        </div>
+    </section>
+</div>
+{% endblock %}

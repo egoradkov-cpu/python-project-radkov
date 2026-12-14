@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{% if object %}Редактирование{% else %}Новая заметка{% endif %}{% endblock %}
+{% block content %}
+<div class="editor-layout">
+    <section class="editor-intro">
+        <a class="back-link" href="{% if object %}{% url 'note_detail' object.pk %}{% else %}{% url 'note_list' %}{% endif %}">← Назад</a>
+        <p class="section-label">{% if object %}Редактирование{% else %}Чистый лист{% endif %}</p>
+        <h1>{% if object %}Уточните свою мысль.{% else %}Что хотите записать?{% endif %}</h1>
+        <p>Заголовок поможет быстро найти заметку в общем списке.</p>
+    </section>
+    <form method="post" class="editor-form" novalidate>
+        {% csrf_token %}
+        {% include 'partials/form_fields.html' %}
+        <div class="editor-actions">
+            <button type="submit" class="btn btn-primary">{% if object %}Сохранить изменения{% else %}Создать заметку{% endif %}</button>
+            <a class="btn btn-link" href="{% url 'note_list' %}">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
