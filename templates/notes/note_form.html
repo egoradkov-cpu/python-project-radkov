@@ -4,9 +4,9 @@
 <div class="editor-layout">
     <section class="editor-intro">
         <a class="back-link" href="{% if object %}{% url 'note_detail' object.pk %}{% else %}{% url 'note_list' %}{% endif %}">← Назад</a>
-        <p class="section-label">{% if object %}Редактирование{% else %}Чистый лист{% endif %}</p>
-        <h1>{% if object %}Уточните свою мысль.{% else %}Что хотите записать?{% endif %}</h1>
-        <p>Заголовок поможет быстро найти заметку в общем списке.</p>
+        <p class="section-label">{% if object %}Редактирование{% else %}Новая запись{% endif %}</p>
+        <h1>{% if object %}Изменить заметку{% else %}Новая заметка{% endif %}</h1>
+        <p>Выберите папку и при необходимости укажите дату, к которой запись должна быть готова</p>
     </section>
     <form method="post" class="editor-form" novalidate>
         {% csrf_token %}

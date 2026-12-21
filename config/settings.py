@@ -83,7 +83,7 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "note_list"
 LOGOUT_REDIRECT_URL = "login"
 
-# В учебном режиме письмо для восстановления пароля выводится в терминал.
+# По умолчанию письмо для восстановления пароля выводится в терминал.
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
