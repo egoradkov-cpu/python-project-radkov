@@ -1,69 +1,172 @@
 {% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ page_heading }}{% endblock %}
+{% block shell_class %}workspace-shell{% endblock %}
 {% block content %}
-<div class="notes-heading">
-    <div>
-        <p class="section-label">Личная библиотека</p>
-        <h1>Мои заметки</h1>
-    </div>
-    <p class="notes-count">Всего: {{ page_obj.paginator.count }}</p>
-</div>
+<div class="workspace">
+    <aside class="workspace-sidebar" aria-label="Библиотека заметок">
+        <a class="btn btn-primary w-100" href="{% url 'note_create' %}">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Новая заметка
+        </a>
 
-<div class="notes-layout">
-    <aside class="notes-sidebar" aria-label="Управление заметками">
-        <a class="btn btn-primary w-100" href="{% url 'note_create' %}">Новая заметка</a>
-        <form method="get" class="search-form" role="search">
-            <label for="search-input" class="form-label">Поиск по заметкам</label>
-            <input id="search-input" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Заголовок или текст">
-            <button type="submit" class="btn btn-outline-primary w-100 mt-2">Найти</button>
-            {% if query %}<a class="clear-search" href="{% url 'note_list' %}">Сбросить поиск</a>{% endif %}
-        </form>
-        <p class="sidebar-note">Здесь отображаются только ваши записи. Они недоступны другим пользователям.</p>
+        <nav class="library-nav" aria-label="Основные разделы">
+            <a class="library-link{% if not folder_key %} active{% endif %}" href="{% url 'note_list' %}">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                <span>Все заметки</span>
+                <span class="nav-count">{{ all_notes_count }}</span>
+            </a>
+            <a class="library-link{% if folder_key == 'none' %} active{% endif %}" href="{% url 'note_list' %}?folder=none">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                <span>Без папки</span>
+                <span class="nav-count">{{ unfiled_count }}</span>
+            </a>
+        </nav>
+
+        <section class="folder-section" aria-labelledby="folders-title">
+            <div class="folder-heading">
+                <h2 id="folders-title">Папки</h2>
+                <a class="icon-button" href="{% url 'folder_create' %}" aria-label="Создать папку" title="Создать папку">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                </a>
+            </div>
+            <nav class="folder-nav" aria-label="Папки заметок">
+                {% for folder in folders %}
+                    <a class="library-link{% if selected_folder.pk == folder.pk %} active{% endif %}" href="{% url 'note_list' %}?folder={{ folder.pk }}">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                        <span>{{ folder.name }}</span>
+                        <span class="nav-count">{{ folder.note_count }}</span>
+                    </a>
+                {% empty %}
+                    <p class="folder-empty">Создайте папку, чтобы сгруппировать связанные заметки</p>
+                {% endfor %}
+            </nav>
+        </section>
+
+        <div class="sidebar-footer">
+            <button class="notification-button" id="notification-toggle" type="button">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 21a2 2 0 0 0 3.4 0M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/></svg>
+                <span data-notification-label>Включить напоминания</span>
+            </button>
+            <p class="notification-hint">Напоминания работают, пока открыта эта страница</p>
+            <p>Записи доступны только вам</p>
+            {% if overdue_count or today_count %}
+                <p class="deadline-overview">
+                    {% if today_count %}Сегодня: {{ today_count }}{% endif %}
+                    {% if overdue_count %}<span class="danger-text">Просрочено: {{ overdue_count }}</span>{% endif %}
+                </p>
+            {% endif %}
+        </div>
     </aside>
 
-    <section class="notes-content" aria-label="Список заметок">
-        {% if query %}
-            <p class="search-summary">Результаты по запросу «{{ query }}»</p>
-        {% endif %}
-        {% for note in notes %}
-            <article class="note-row">
-                <div class="note-meta">
-                    <time datetime="{{ note.updated_at|date:'c' }}">{{ note.updated_at|date:'d E Y, H:i' }}</time>
-                </div>
-                <div class="note-preview">
-                    <h2><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></h2>
-                    <p>{{ note.body|truncatewords:28 }}</p>
-                </div>
-                <a class="note-open" href="{% url 'note_detail' note.pk %}" aria-label="Открыть заметку {{ note.title }}">Открыть</a>
-            </article>
-        {% empty %}
-            <div class="empty-state">
-                {% if query %}
-                    <h2>Ничего не найдено</h2>
-                    <p>Попробуйте изменить запрос или проверить написание.</p>
-                    <a class="btn btn-outline-primary" href="{% url 'note_list' %}">Показать все заметки</a>
-                {% else %}
-                    <h2>Пока здесь пусто</h2>
-                    <p>Создайте первую заметку — она появится в этом списке.</p>
-                    <a class="btn btn-primary" href="{% url 'note_create' %}">Создать заметку</a>
-                {% endif %}
+    <section class="workspace-main" aria-labelledby="notes-title">
+        <header class="workspace-header">
+            <div>
+                <p class="section-label">{% if selected_folder %}Папка{% elif folder_key == 'none' %}Раздел{% else %}Личная библиотека{% endif %}</p>
+                <h1 id="notes-title">{{ page_heading }}</h1>
+                <p class="page-subtitle">Заметок: {{ page_obj.paginator.count }}</p>
             </div>
-        {% endfor %}
+            {% if selected_folder %}
+                <div class="folder-actions">
+                    <a href="{% url 'folder_update' selected_folder.pk %}">Переименовать</a>
+                    <a class="danger-text" href="{% url 'folder_delete' selected_folder.pk %}">Удалить папку</a>
+                </div>
+            {% endif %}
+        </header>
+
+        <div class="notes-toolbar">
+            <form method="get" class="search-form" role="search">
+                {% if folder_key %}<input type="hidden" name="folder" value="{{ folder_key }}">{% endif %}
+                <label class="visually-hidden" for="search-input">Поиск по заметкам</label>
+                <div class="search-box">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                    <input id="search-input" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Поиск">
+                </div>
+                <button type="submit" class="btn btn-secondary">Найти</button>
+                {% if query %}<a class="clear-search" href="{% url 'note_list' %}{% if folder_key %}?folder={{ folder_key }}{% endif %}">Сбросить</a>{% endif %}
+            </form>
+        </div>
+
+        {% if query %}<p class="search-summary">По запросу «{{ query }}» найдено: {{ page_obj.paginator.count }}</p>{% endif %}
+
+        <div class="note-list">
+            {% for note in notes %}
+                <article class="note-row{% if note.is_completed %} is-completed{% endif %}">
+                    <div class="note-main">
+                        <div class="note-kicker">
+                            {% if note.is_completed %}<span class="completed-status">Выполнена</span><span aria-hidden="true">·</span>{% endif %}
+                            {% if note.folder %}
+                                <a href="{% url 'note_list' %}?folder={{ note.folder.pk }}">{{ note.folder.name }}</a>
+                            {% else %}
+                                <span>Без папки</span>
+                            {% endif %}
+                            <span aria-hidden="true">·</span>
+                            <time datetime="{{ note.updated_at|date:'c' }}">Изменена {{ note.updated_at|date:'d E, H:i' }}</time>
+                        </div>
+                        <h2><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></h2>
+                        <p class="note-excerpt">{{ note.body|truncatewords:24 }}</p>
+                    </div>
+                    <div class="note-side">
+                        {% if note.due_at %}
+                            <time class="due-date{% if note.is_overdue %} overdue{% elif note.is_due_today %} today{% endif %}" datetime="{{ note.due_at|date:'c' }}">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg>
+                                <span>{% if note.is_overdue %}Просрочено · {% elif note.is_due_today %}Сегодня · {% endif %}{{ note.due_at|date:'d E Y, H:i' }}</span>
+                            </time>
+                        {% else %}
+                            <span class="no-deadline">Срок не указан</span>
+                        {% endif %}
+                        <div class="note-row-actions">
+                            <a class="note-open" href="{% url 'note_detail' note.pk %}" aria-label="Открыть заметку {{ note.title }}">
+                                Открыть
+                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                            </a>
+                            <form method="post" action="{% url 'note_toggle_complete' note.pk %}" class="completion-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="completion-toggle" aria-pressed="{{ note.is_completed|yesno:'true,false' }}" aria-label="{% if note.is_completed %}Вернуть заметку в работу{% else %}Отметить заметку выполненной{% endif %}: {{ note.title }}" title="{% if note.is_completed %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">
+                                    {% if note.is_completed %}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            {% empty %}
+                <div class="empty-state">
+                    {% if query %}
+                        <h2>Ничего не найдено</h2>
+                        <p>Измените запрос или посмотрите все заметки в этом разделе</p>
+                        <a class="btn btn-secondary" href="{% url 'note_list' %}{% if folder_key %}?folder={{ folder_key }}{% endif %}">Показать заметки</a>
+                    {% elif selected_folder %}
+                        <h2>В папке пока пусто</h2>
+                        <p>Создайте заметку и выберите эту папку в форме</p>
+                        <a class="btn btn-primary" href="{% url 'note_create' %}">Создать заметку</a>
+                    {% elif folder_key == 'none' %}
+                        <h2>Здесь пока пусто</h2>
+                        <p>Все ваши заметки распределены по папкам</p>
+                    {% else %}
+                        <h2>Начните с первой записи</h2>
+                        <p>Текст, папка и срок выполнения задаются в форме заметки</p>
+                        <a class="btn btn-primary" href="{% url 'note_create' %}">Создать заметку</a>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
 
         {% if page_obj.paginator.num_pages > 1 %}
             <nav class="pagination-wrap" aria-label="Страницы заметок">
                 <ul class="pagination">
                     {% if page_obj.has_previous %}
-                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Назад</a></li>
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query_string %}&amp;{{ query_string }}{% endif %}">Назад</a></li>
                     {% else %}
                         <li class="page-item disabled"><span class="page-link">Назад</span></li>
                     {% endif %}
                     {% for number in page_obj.paginator.page_range %}
-                        <li class="page-item {% if number == page_obj.number %}active{% endif %}" {% if number == page_obj.number %}aria-current="page"{% endif %}>
-                            <a class="page-link" href="?page={{ number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">{{ number }}</a>
+                        <li class="page-item{% if number == page_obj.number %} active{% endif %}" {% if number == page_obj.number %}aria-current="page"{% endif %}>
+                            <a class="page-link" href="?page={{ number }}{% if query_string %}&amp;{{ query_string }}{% endif %}">{{ number }}</a>
                         </li>
                     {% endfor %}
                     {% if page_obj.has_next %}
-                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}">Вперёд</a></li>
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query_string %}&amp;{{ query_string }}{% endif %}">Вперёд</a></li>
                     {% else %}
                         <li class="page-item disabled"><span class="page-link">Вперёд</span></li>
                     {% endif %}
@@ -72,4 +175,8 @@
         {% endif %}
     </section>
 </div>
+{% endblock %}
+{% block scripts %}
+{{ due_reminders|json_script:"due-reminders" }}
+<script src="{% static 'notifications.js' %}?v=1" defer></script>
 {% endblock %}

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Удаление папки{% endblock %}
+{% block content %}
+<div class="status-page">
+    <p class="section-label danger-label">Подтверждение удаления</p>
+    <h1>Удалить папку</h1>
+    <p class="delete-title">«{{ folder.name }}»</p>
+    <p>Заметки из этой папки не удалятся. Они останутся доступны в разделе «Без папки»</p>
+    <form method="post" class="delete-actions">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Удалить папку</button>
+        <a class="btn btn-secondary" href="{% url 'note_list' %}?folder={{ folder.pk }}">Отмена</a>
+    </form>
+</div>
+{% endblock %}

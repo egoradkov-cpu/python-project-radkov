@@ -1,16 +1,31 @@
 {% extends 'base.html' %}
 {% block title %}{{ note.title }}{% endblock %}
 {% block content %}
-<article class="note-detail">
+<article class="note-detail{% if note.is_completed %} completed-detail{% endif %}">
     <div class="note-detail-top">
         <a class="back-link" href="{% url 'note_list' %}">← Все заметки</a>
         <div class="note-actions">
-            <a class="btn btn-outline-primary" href="{% url 'note_update' note.pk %}">Редактировать</a>
+            <a class="btn btn-secondary" href="{% url 'note_update' note.pk %}">Редактировать</a>
             <a class="btn btn-outline-danger" href="{% url 'note_delete' note.pk %}">Удалить</a>
         </div>
     </div>
     <p class="section-label">Заметка от {{ note.created_at|date:'d E Y' }}</p>
     <h1>{{ note.title }}</h1>
+    <div class="note-classification">
+        {% if note.is_completed %}<span class="completed-status">Выполнена</span>{% endif %}
+        {% if note.folder %}
+            <a href="{% url 'note_list' %}?folder={{ note.folder.pk }}">Папка: {{ note.folder.name }}</a>
+        {% else %}
+            <span>Без папки</span>
+        {% endif %}
+        {% if note.due_at %}
+            <time class="due-date{% if note.is_overdue %} overdue{% elif note.is_due_today %} today{% endif %}" datetime="{{ note.due_at|date:'c' }}">
+                {% if note.is_overdue %}Срок просрочен: {% elif note.is_due_today %}Срок сегодня: {% else %}Срок выполнения: {% endif %}{{ note.due_at|date:'d E Y, H:i' }}
+            </time>
+        {% else %}
+            <span>Срок не указан</span>
+        {% endif %}
+    </div>
     <div class="note-body">{{ note.body|linebreaks }}</div>
     <footer class="note-detail-footer">Последнее изменение: {{ note.updated_at|date:'d E Y, H:i' }}</footer>
 </article>

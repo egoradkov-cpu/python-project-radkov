@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from .models import Note
+from .models import Folder, Note
 
 PASSWORD = "StrongPass123!"
 
@@ -194,3 +197,233 @@ class NoteViewTests(TestCase):
         self.assertEqual(len(first_page.context["notes"]), 5)
         self.assertEqual(len(second_page.context["notes"]), 1)
         self.assertContains(first_page, "Вперёд")
+
+
+class FolderAndDeadlineTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="folder_owner", email="folders@example.com", password=PASSWORD
+        )
+        self.other_user = User.objects.create_user(
+            username="folder_other", email="other-folders@example.com", password=PASSWORD
+        )
+        self.folder = Folder.objects.create(owner=self.user, name="Работа")
+        self.other_folder = Folder.objects.create(owner=self.other_user, name="Чужая папка")
+        self.note = Note.objects.create(
+            owner=self.user,
+            folder=self.folder,
+            title="Отчёт",
+            body="Подготовить отчёт по проекту",
+            due_at=timezone.now() + timedelta(days=3),
+        )
+        self.unfiled_note = Note.objects.create(
+            owner=self.user,
+            title="Свободная запись",
+            body="Заметка без папки",
+        )
+        self.client.login(username="folder_owner", password=PASSWORD)
+
+    def test_user_can_create_folder(self):
+        response = self.client.post(reverse("folder_create"), {"name": "Личное"})
+        folder = Folder.objects.get(owner=self.user, name="Личное")
+        self.assertRedirects(response, f"{reverse('note_list')}?folder={folder.pk}")
+
+    def test_duplicate_folder_name_is_rejected_case_insensitively(self):
+        response = self.client.post(reverse("folder_create"), {"name": "работа"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "У вас уже есть папка с таким названием.")
+        self.assertEqual(Folder.objects.filter(owner=self.user).count(), 1)
+
+    def test_different_users_can_use_same_folder_name(self):
+        Folder.objects.create(owner=self.other_user, name="Работа")
+        response = self.client.post(reverse("folder_create"), {"name": "Работа"})
+        self.assertContains(response, "У вас уже есть папка с таким названием.")
+        self.assertEqual(Folder.objects.filter(name="Работа").count(), 2)
+
+    def test_user_can_rename_own_folder(self):
+        response = self.client.post(
+            reverse("folder_update", args=[self.folder.pk]), {"name": "Проекты"}
+        )
+        self.assertRedirects(response, f"{reverse('note_list')}?folder={self.folder.pk}")
+        self.folder.refresh_from_db()
+        self.assertEqual(self.folder.name, "Проекты")
+
+    def test_folder_filter_shows_only_notes_from_folder(self):
+        response = self.client.get(reverse("note_list"), {"folder": self.folder.pk})
+        self.assertContains(response, "Отчёт")
+        self.assertNotContains(response, "Свободная запись")
+        self.assertEqual(response.context["selected_folder"], self.folder)
+
+    def test_unfiled_filter_shows_only_notes_without_folder(self):
+        response = self.client.get(reverse("note_list"), {"folder": "none"})
+        self.assertContains(response, "Свободная запись")
+        self.assertNotContains(response, "Отчёт")
+
+    def test_user_cannot_filter_by_foreign_folder(self):
+        response = self.client.get(reverse("note_list"), {"folder": self.other_folder.pk})
+        self.assertEqual(response.status_code, 404)
+
+    def test_user_cannot_update_foreign_folder(self):
+        response = self.client.post(
+            reverse("folder_update", args=[self.other_folder.pk]), {"name": "Изменено"}
+        )
+        self.assertEqual(response.status_code, 404)
+        self.other_folder.refresh_from_db()
+        self.assertEqual(self.other_folder.name, "Чужая папка")
+
+    def test_user_cannot_delete_foreign_folder(self):
+        response = self.client.post(reverse("folder_delete", args=[self.other_folder.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Folder.objects.filter(pk=self.other_folder.pk).exists())
+
+    def test_deleting_folder_preserves_notes(self):
+        response = self.client.post(reverse("folder_delete", args=[self.folder.pk]))
+        self.assertRedirects(response, reverse("note_list"))
+        self.note.refresh_from_db()
+        self.assertIsNone(self.note.folder)
+        self.assertFalse(Folder.objects.filter(pk=self.folder.pk).exists())
+
+    def test_note_can_be_created_with_folder_and_due_at(self):
+        due_at = timezone.localtime(timezone.now() + timedelta(days=7)).replace(
+            second=0,
+            microsecond=0,
+        )
+        response = self.client.post(
+            reverse("note_create"),
+            {
+                "title": "Новая задача",
+                "body": "Проверить новые поля",
+                "folder": self.folder.pk,
+                "due_at": due_at.strftime("%Y-%m-%dT%H:%M"),
+            },
+        )
+        self.assertRedirects(response, reverse("note_list"))
+        note = Note.objects.get(title="Новая задача")
+        self.assertEqual(note.folder, self.folder)
+        self.assertEqual(note.due_at, due_at)
+
+    def test_note_cannot_be_assigned_to_foreign_folder(self):
+        response = self.client.post(
+            reverse("note_create"),
+            {
+                "title": "Недопустимая привязка",
+                "body": "Текст",
+                "folder": self.other_folder.pk,
+                "due_at": "",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Note.objects.filter(title="Недопустимая привязка").exists())
+
+    def test_due_at_is_optional(self):
+        response = self.client.post(
+            reverse("note_create"),
+            {"title": "Без срока", "body": "Текст", "folder": "", "due_at": ""},
+        )
+        self.assertRedirects(response, reverse("note_list"))
+        self.assertIsNone(Note.objects.get(title="Без срока").due_at)
+
+    def test_deadline_flags(self):
+        overdue = Note.objects.create(
+            owner=self.user,
+            title="Вчера",
+            body="Текст",
+            due_at=timezone.now() - timedelta(days=1),
+        )
+        due_today = Note.objects.create(
+            owner=self.user,
+            title="Сегодня",
+            body="Текст",
+            due_at=timezone.localtime().replace(
+                hour=23,
+                minute=59,
+                second=0,
+                microsecond=0,
+            ),
+        )
+        self.assertTrue(overdue.is_overdue)
+        self.assertFalse(overdue.is_due_today)
+        self.assertTrue(due_today.is_due_today)
+        self.assertFalse(self.note.is_overdue)
+        self.assertFalse(self.unfiled_note.is_overdue)
+
+
+class CompletionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="completion_owner", email="completion@example.com", password=PASSWORD
+        )
+        self.other_user = User.objects.create_user(
+            username="completion_other", email="completion-other@example.com", password=PASSWORD
+        )
+        self.active_note = Note.objects.create(
+            owner=self.user,
+            title="Активная заметка",
+            body="Нужно выполнить",
+            due_at=timezone.now() + timedelta(hours=2),
+        )
+        self.completed_note = Note.objects.create(
+            owner=self.user,
+            title="Готовая заметка",
+            body="Уже выполнена",
+            is_completed=True,
+            due_at=timezone.now() + timedelta(hours=1),
+        )
+        self.foreign_note = Note.objects.create(
+            owner=self.other_user,
+            title="Чужая заметка",
+            body="Недоступна",
+        )
+        self.client.login(username="completion_owner", password=PASSWORD)
+
+    def test_completed_notes_are_below_active_notes(self):
+        response = self.client.get(reverse("note_list"))
+        notes = list(response.context["notes"])
+        self.assertFalse(notes[0].is_completed)
+        self.assertTrue(notes[-1].is_completed)
+        self.assertLess(notes.index(self.active_note), notes.index(self.completed_note))
+
+    def test_toggle_completion_and_return_to_current_list(self):
+        next_url = f"{reverse('note_list')}?folder=none"
+        response = self.client.post(
+            reverse("note_toggle_complete", args=[self.active_note.pk]),
+            {"next": next_url},
+        )
+        self.assertRedirects(response, next_url)
+        self.active_note.refresh_from_db()
+        self.assertTrue(self.active_note.is_completed)
+
+        response = self.client.post(reverse("note_toggle_complete", args=[self.active_note.pk]))
+        self.assertRedirects(response, reverse("note_list"))
+        self.active_note.refresh_from_db()
+        self.assertFalse(self.active_note.is_completed)
+
+    def test_user_cannot_toggle_foreign_note(self):
+        response = self.client.post(reverse("note_toggle_complete", args=[self.foreign_note.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.foreign_note.refresh_from_db()
+        self.assertFalse(self.foreign_note.is_completed)
+
+    def test_completion_preserves_note_and_adds_strikethrough_style(self):
+        self.client.post(reverse("note_toggle_complete", args=[self.active_note.pk]))
+        self.active_note.refresh_from_db()
+        self.assertTrue(Note.objects.filter(pk=self.active_note.pk).exists())
+        response = self.client.get(reverse("note_list"))
+        self.assertContains(response, "is-completed")
+        self.assertContains(response, 'aria-pressed="true"')
+
+    def test_create_note_has_no_success_flash(self):
+        response = self.client.post(
+            reverse("note_create"),
+            {"title": "Без уведомления", "body": "Текст", "folder": "", "due_at": ""},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Заметка создана")
+        self.assertEqual(len(list(response.context["messages"])), 0)
+
+    def test_reminders_exclude_completed_notes(self):
+        response = self.client.get(reverse("note_list"))
+        reminder_ids = {item["id"] for item in response.context["due_reminders"]}
+        self.assertIn(self.active_note.pk, reminder_ids)
+        self.assertNotIn(self.completed_note.pk, reminder_ids)

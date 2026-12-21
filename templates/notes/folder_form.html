@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{% if folder %}Переименование папки{% else %}Новая папка{% endif %}{% endblock %}
+{% block content %}
+<div class="narrow-page">
+    <a class="back-link" href="{% if folder %}{% url 'note_list' %}?folder={{ folder.pk }}{% else %}{% url 'note_list' %}{% endif %}">← Назад</a>
+    <p class="section-label">Организация заметок</p>
+    <h1>{% if folder %}Переименовать папку{% else %}Новая папка{% endif %}</h1>
+    <p class="page-lead">Папка объединяет связанные записи в боковом меню. Одна заметка может находиться в одной папке</p>
+    <form method="post" class="auth-panel" novalidate>
+        {% csrf_token %}
+        {% include 'partials/form_fields.html' %}
+        <button type="submit" class="btn btn-primary">{% if folder %}Сохранить название{% else %}Создать папку{% endif %}</button>
+        <a class="btn btn-link" href="{% url 'note_list' %}">Отмена</a>
+    </form>
+</div>
+{% endblock %}
